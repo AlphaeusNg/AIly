@@ -82,12 +82,25 @@ test("idle Today tick updates tray without rewriting the panel tree", async ({ p
 test("first session minute keeps an unfinished Today input and its focus", async ({ page }) => {
   const seed = readyTodayState();
   await page.clock.setFixedTime(new Date());
-  await page.addInitScript(seed => localStorage.setItem("aily.v1.state", JSON.stringify(seed)), seed);
+  await page.addInitScript(seed => {
+    localStorage.setItem("aily.v1.state", JSON.stringify(seed));
+    window.todayPanelRenderCount = 0;
+    const innerHTML = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      ...innerHTML,
+      set(value) {
+        innerHTML.set.call(this, value);
+        if (this.id === "panel-today") window.todayPanelRenderCount += 1;
+      },
+    });
+  }, seed);
   await page.goto("/");
   await expect(page.locator("body")).toHaveClass(/app-ready/);
   if (await page.locator("#add-to-plan-toggle").getAttribute("aria-expanded") === "false") {
     await page.locator("#add-to-plan-toggle").click();
   }
+  // Boot renders Today again when the usage backend is ready.
+  await page.waitForFunction(() => window.todayPanelRenderCount >= 2);
   const input = page.locator("#new-commit-text");
   await input.fill("An unfinished commitment");
   await input.focus();
