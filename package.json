@@ -27,6 +27,8 @@
     "@playwright/test": "1.62.1"
   },
   "overrides": {
-    "@xmldom/xmldom": "0.9.12"
+    "@xmldom/xmldom": "0.9.12",
+    "tar": "8.0.2",
+    "cross-spawn": "7.1.1"
   }
 }
