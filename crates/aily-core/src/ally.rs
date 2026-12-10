@@ -122,10 +122,9 @@ fn day_fits(
         }
     }
     // Weekly global with today only (dogfood same as JS when weekOther empty).
-    if total > weekly_hours * 60.0 + 1e-9 {
-        return false;
-    }
-    true
+    // Preserve the original result of true when either operand is NaN.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    !(total > weekly_hours * 60.0 + 1e-9)
 }
 
 /// Deterministic propose-only plan under capacity.
