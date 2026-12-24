@@ -225,6 +225,7 @@ let allyProposal = null;
  * null follows the plan: collapsed when today is empty, open when it already has commitments.
  */
 let planToolsExpanded = null;
+let commitmentDraft = null;
 
 function planToolsIsOpen(todayCount) {
   if (planToolsExpanded == null) return todayCount > 0 || !!allyProposal;
@@ -1469,6 +1470,24 @@ function renderToday() {
     })),
   });
 
+  // Values survive an absent form, but focus belongs only to this render.
+  const text = $("#new-commit-text");
+  const minutes = $("#new-commit-min");
+  const target = $("#new-commit-target");
+  const keep = $("#new-commit-keep");
+  if (text && minutes && target && keep) {
+    commitmentDraft = {
+      text: text.value,
+      minutes: minutes.value,
+      target: target.value,
+      keep: keep.checked,
+    };
+  }
+  const focused = [text, minutes, target, keep].find((field) => field === document.activeElement);
+  const selection = focused && focused === text
+    ? [text.selectionStart, text.selectionEnd, text.selectionDirection]
+    : null;
+
   el.innerHTML = `
     <header class="panel-head">
       <h1>Today</h1>
@@ -1870,6 +1889,21 @@ function renderToday() {
       });
     });
   });
+
+  if (commitmentDraft && $("#new-commit-text")) {
+    $("#new-commit-text").value = commitmentDraft.text;
+    $("#new-commit-min").value = commitmentDraft.minutes;
+    $("#new-commit-keep").checked = commitmentDraft.keep;
+    const select = $("#new-commit-target");
+    if (Array.from(select.options).some((option) => option.value === commitmentDraft.target)) {
+      select.value = commitmentDraft.target;
+    }
+    if (focused && planOpen) {
+      const replacement = document.getElementById(focused.id);
+      replacement.focus({ preventScroll: true });
+      if (selection) replacement.setSelectionRange(...selection);
+    }
+  }
 }
 
 function renderTargets() {
@@ -2703,8 +2737,14 @@ function queueCommitment(payload) {
   }
   appendAudit(state, "commitment.add", payload.text);
   pendingIntention = null;
-  // Clear form fields when present
-  if ($("#new-commit-text")) $("#new-commit-text").value = "";
+  // Reset the live form too, since persist renders and captures it again.
+  commitmentDraft = null;
+  if ($("#new-commit-text")) {
+    $("#new-commit-text").value = "";
+    $("#new-commit-min").value = $("#new-commit-min").defaultValue;
+    $("#new-commit-target").selectedIndex = 0;
+    $("#new-commit-keep").checked = false;
+  }
   persist();
   if (!preview.ok) {
     showToast(
